@@ -20,13 +20,37 @@ repositories {
 
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-webflux'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'org.springdoc:springdoc-openapi-starter-webflux-ui:3.0.3'
+    // Natywny resolver DNS Netty dla macOS (lokalny dev na Macu) - bez niego Netty
+    // loguje ERROR "Unable to load MacOSDnsServerAddressStreamProvider".
+    // Wersja z BOM Spring Boot; do obrazu Docker (Linux) nie trafia.
+    if (System.getProperty('os.name').toLowerCase().contains('mac')) {
+        def arch = System.getProperty('os.arch') == 'aarch64' ? 'aarch_64' : 'x86_64'
+        runtimeOnly "io.netty:netty-resolver-dns-native-macos::osx-${arch}"
+    }
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
+// Netty ładuje biblioteki natywne (System::loadLibrary) - od JDK 24 wymaga to
+// jawnej zgody, inaczej JVM wypisuje "WARNING: A restricted method ... has been called".
+def nativeAccess = '--enable-native-access=ALL-UNNAMED'
+
 tasks.named('test') {
     useJUnitPlatform()
+    jvmArgs nativeAccess
+}
+
+tasks.named('bootRun') {
+    jvmArgs nativeAccess
+}
+
+// Dla "java -jar app.jar" (m.in. w kontenerze) zgodę daje atrybut manifestu
+tasks.named('bootJar') {
+    manifest {
+        attributes 'Enable-Native-Access': 'ALL-UNNAMED'
+    }
 }
 
 def frontendDir = "$projectDir/frontend"
