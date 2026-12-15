@@ -55,11 +55,17 @@ tasks.named('bootJar') {
 
 def frontendDir = "$projectDir/frontend"
 
+def isWindows = org.gradle.internal.os.OperatingSystem.current().isWindows()
+
 task npmInstall(type: Exec) {
     workingDir frontendDir
     inputs.file "$frontendDir/package.json"
     outputs.dir "$frontendDir/node_modules"
-    commandLine 'npm', 'install'
+    if (isWindows) {
+        commandLine 'cmd', '/c', 'npm', 'install'
+    } else {
+        commandLine 'npm', 'install'
+    }
 }
 
 task buildFrontend(type: Exec, dependsOn: npmInstall) {
@@ -67,7 +73,11 @@ task buildFrontend(type: Exec, dependsOn: npmInstall) {
     inputs.dir "$frontendDir/src"
     inputs.file "$frontendDir/angular.json"
     outputs.dir "$projectDir/src/main/resources/static"
-    commandLine 'npx', 'ng', 'build'
+    if (isWindows) {
+        commandLine 'cmd', '/c', 'npx', 'ng', 'build'
+    } else {
+        commandLine 'npx', 'ng', 'build'
+    }
 }
 
 processResources.dependsOn buildFrontend
